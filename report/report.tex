@@ -23,17 +23,17 @@
 % Placeholder for results that are not in yet.
 \newcommand{\TBD}{\textcolor{red}{TBD}}
 
-% Results. Replace \TBD with the numbers from outputs/eval.txt and the training log.
-\newcommand{\numTrain}{\TBD}      % images after preprocessing (train.py prints "dataset size")
+% Results, from outputs/eval_*.txt and the training log.
+\newcommand{\numTrain}{47{,}366}
 \newcommand{\numEpochs}{100}
 \newcommand{\numEval}{5{,}000}
-\newcommand{\ganFID}{\TBD}
-\newcommand{\ganIS}{\TBD}
-\newcommand{\realFID}{\TBD}
-\newcommand{\realIS}{\TBD}
-\newcommand{\untrainedFID}{\TBD}
-\newcommand{\untrainedIS}{\TBD}
-\newcommand{\trainTime}{\TBD}
+\newcommand{\ganFID}{0.061}
+\newcommand{\ganIS}{4.77}
+\newcommand{\realFID}{0.015}
+\newcommand{\realIS}{7.34}
+\newcommand{\untrainedFID}{0.134}
+\newcommand{\untrainedIS}{1.00}
+\newcommand{\trainTime}{about 18 minutes}
 
 % Include a figure if the file exists, otherwise draw a placeholder box of the same shape.
 % #1 file, #2 width, #3 height as a fraction of the width.
@@ -42,6 +42,10 @@
     {\includegraphics[width=#2]{#1}}%
     {\setlength{\fboxsep}{0pt}\fbox{\parbox[c][#3#2][c]{\dimexpr#2-0.8pt\relax}{\centering\scriptsize\textcolor{red}{missing \texttt{\detokenize{#1}}}}}}%
 }
+
+% Tighter spacing around figures and tables so the report fits on two pages.
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
 
 \title{Generating Paintings with a Deep Convolutional GAN}
 
@@ -55,7 +59,7 @@
 \maketitle
 
 \begin{abstract}
-In this project I trained a deep convolutional generative adversarial network (DCGAN) in PyTorch to generate paintings. The model was trained on the WikiArt dataset from Kaggle, which has \numTrain{} paintings from 27 art styles. The generator turns a vector of random noise into a $64\times64$ color image, and the discriminator learns to tell real paintings apart from generated ones. This report covers the hyperparameters, the training loss curves, the Fréchet Inception Distance (FID) and Inception Score (IS) of the generated images, and examples of the generated paintings. \TBD{} (one-sentence summary of how the samples look). The code is at \url{https://github.com/Supernova1114/ece-285-hw2-gan}.
+In this project I trained a deep convolutional generative adversarial network (DCGAN) in PyTorch to generate paintings. The model was trained on \numTrain{} paintings from 19 art styles in the WikiArt dataset from Kaggle. The generator turns a vector of random noise into a $64\times64$ color image, and the discriminator learns to tell real paintings apart from generated ones. This report covers the hyperparameters, the training loss curves, the Fréchet Inception Distance (FID) and Inception Score (IS) of the generated images, and examples of the generated paintings. The generated images have believable painting colors and layouts and are varied, but they do not contain clearly recognizable objects. The code is at \url{https://github.com/Supernova1114/ece-285-hw2-gan}.
 \end{abstract}
 
 \section{Introduction}
@@ -66,7 +70,7 @@ A GAN is made of two neural networks that compete with each other. The generator
 
 \begin{table}[b]
 \centering
-\small
+\footnotesize
 \begin{minipage}[t]{0.56\linewidth}
 \centering
 \caption{Hyperparameter settings.}
@@ -76,14 +80,13 @@ A GAN is made of two neural networks that compete with each other. The generator
 Setting & Value \\
 \midrule
 Image size & $64\times64$, RGB \\
-Training images & \numTrain{} (all 27 styles) \\
+Training images & \numTrain{} (19 of 27 styles) \\
 Noise vector size & 100 \\
 Base channels (gen. / disc.) & 64 / 64 \\
 Parameters (gen. / disc.) & 3.58M / 2.77M \\
 Optimizer & Adam ($\beta_1=0.5$, $\beta_2=0.999$) \\
 Learning rate (both) & 0.0002, constant \\
 Batch size / epochs & 128 / \numEpochs \\
-Augmentation & random horizontal flip \\
 \bottomrule
 \end{tabular}
 \end{minipage}\hfill
@@ -106,34 +109,34 @@ Untrained DCGAN & \untrainedFID & \untrainedIS \\
 \end{minipage}
 \end{table}
 
-\paragraph{Data.} I used the WikiArt dataset (\texttt{steubk/wikiart}) from Kaggle, which has about 80{,}000 paintings from 27 styles such as Impressionism, Baroque and Ukiyo-e. I trained on all of the styles together and did not use the style labels. Each painting was resized and cropped to a $64\times64$ color image, and pixel values were scaled to the range $-1$ to $1$. During training, each image had a 50\% chance of being flipped left to right, which gives the model a bit more variety to learn from.
+\paragraph{Data.} I used the WikiArt dataset (\texttt{steubk/wikiart}) from Kaggle, which has about 80{,}000 paintings from 27 styles. To save time, I stopped unpacking the 31~GB archive partway through, which left \numTrain{} paintings from 19 styles, from Abstract Expressionism to Pointillism in alphabetical order (including Baroque, Cubism, Impressionism and Realism). I trained on all of these together and did not use the style labels. Each painting was resized and cropped to a $64\times64$ color image, and pixel values were scaled to the range $-1$ to $1$. During training, each image had a 50\% chance of being flipped left to right, which gives the model a bit more variety to learn from.
 
 \paragraph{Architecture.} Both networks follow the DCGAN design from Radford et al.\ (2016). The generator starts from 100 random numbers and uses five transposed convolution layers to upsample them step by step into a $64\times64$ image ($4\to8\to16\to32\to64$ pixels). The hidden layers use batch normalization and ReLU, and the last layer uses tanh so the output pixels fall between $-1$ and $1$, the same range as the real images. The discriminator is roughly the generator in reverse: five convolution layers shrink the image down to a single number that scores how real it looks. It uses LeakyReLU activations and batch normalization. All weights were initialized from a normal distribution with standard deviation 0.02, as recommended in the DCGAN paper.
 
 \begin{figure}[t]
 \centering
-\begin{minipage}[b]{0.5\linewidth}\centering\figureorbox{figures/loss_curve.png}{\linewidth}{0.5}\\{\small(a) Training losses}\end{minipage}\hfill
-\begin{minipage}[b]{0.27\linewidth}\centering\figureorbox{figures/generated_grid.png}{\linewidth}{1.0}\\{\small(b) Generated samples}\end{minipage}
+\begin{minipage}[b]{0.42\linewidth}\centering\figureorbox{figures/loss_curve.png}{\linewidth}{0.5}\\{\small(a) Training losses}\end{minipage}\hfill
+\begin{minipage}[b]{0.21\linewidth}\centering\figureorbox{figures/generated_grid.png}{\linewidth}{1.0}\\{\small(b) Generated samples}\end{minipage}
 
 \vspace{4pt}
-\begin{minipage}[b]{0.7\linewidth}\centering\figureorbox{figures/comparison_grid.png}{\linewidth}{0.25}\\{\small(c) Real (top) and generated (bottom)}\end{minipage}
-\caption{(a) Generator and discriminator loss at each training step. (b) 64 paintings from the final generator, each made from different random noise. (c) Eight real training paintings above eight generated paintings.}
+\begin{minipage}[b]{0.6\linewidth}\centering\figureorbox{figures/comparison_grid.png}{\linewidth}{0.25}\\{\small(c) Real (top) and generated (bottom)}\end{minipage}
+\caption{(a) Loss at each training step (faint) and its one-epoch moving average (solid). (b) 64 paintings from the final generator. (c) Eight real paintings above eight generated ones.}
 \label{fig:results}
 \end{figure}
 
 \paragraph{Loss.} Both networks use binary cross-entropy loss. The discriminator is trained to label real paintings as 1 and generated paintings as 0. The generator is trained to make the discriminator label its images as 1, so its loss is low when it fools the discriminator. Each training step first updates the discriminator on a batch of real and generated images, then updates the generator.
 
 \newpage
-\paragraph{Training and evaluation.} \Cref{tab:hyper} lists the hyperparameters, which are the standard DCGAN settings. Training ran on one NVIDIA RTX A4500 GPU and took \trainTime. To measure image quality, I used the FID and IS metrics from pytorch-ignite. Both pass images through a pretrained Inception network. FID compares the features of generated images to those of real images, so lower is better. IS checks whether each image looks like a clear object and whether the images are varied, so higher is better. I compared \numEval{} generated images with \numEval{} real paintings. To give the numbers some context, I also scored real paintings against other real paintings (about the best possible) and an untrained generator (about the worst). Ignite's FID values are on a much smaller scale than the FIDs reported in papers, so they should only be compared with each other.
+\paragraph{Training and evaluation.} \Cref{tab:hyper} lists the hyperparameters, the standard DCGAN settings. Training ran on one NVIDIA RTX A4500 GPU and took \trainTime. To measure image quality, I used the FID and IS metrics from pytorch-ignite, which both pass images through a pretrained Inception network. FID compares generated and real images (lower is better), and IS rewards images that are clear and varied (higher is better). I compared \numEval{} generated images with \numEval{} real paintings. For context, I also scored real paintings against other real paintings (about the best possible) and an untrained generator (about the worst), since ignite's FID values are much smaller than those in papers.
 
 
 \section{Results}
 
-\paragraph{Training curves.} \Cref{fig:results}(a) shows the generator and discriminator losses. \TBD{} (describe: whether the losses stay balanced or one network wins, how noisy they are, any collapse or divergence).
+\paragraph{Training curves.} \Cref{fig:results}(a) shows the generator and discriminator losses. The per-step loss is very noisy, which is normal for GANs, but the averages are stable and neither network takes over. After epoch 30 the generator's loss slowly rises from about 3 to 4 while the discriminator's drifts down from 0.6 to 0.4, so the discriminator was slowly getting ahead and much longer training would likely help little.
 
-\paragraph{FID and IS.} In \cref{tab:scores}, lower FID and higher IS are better. \TBD{} (compare the DCGAN to the real-image and untrained rows, e.g.\ what fraction of the gap it closes).
+\paragraph{FID and IS.} In \cref{tab:scores}, lower FID and higher IS are better. The DCGAN's FID of \ganFID{} closes about 61\% of the gap between the untrained generator (\untrainedFID) and real paintings (\realFID), and its IS of \ganIS{} is about 60\% of the way from \untrainedIS{} to \realIS.
 
-\paragraph{Generated images.} \TBD{} (describe \cref{fig:results}(b, c): color palettes, composition such as portraits or landscapes, variety across samples, and failures such as artifacts or blurry detail).
+\paragraph{Generated images.} In \cref{fig:results}(b, c) the samples look like small paintings: landscapes with a horizon and sky, abstract or Cubist blocks of color, and dark Baroque-like scenes. Their colors and textures match the real paintings, and all samples differ, so the generator did not collapse to a few outputs. However, none contain recognizable objects such as faces, and a few have smeared regions or vertical streaks.
 
 
 
