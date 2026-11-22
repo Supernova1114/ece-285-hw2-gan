@@ -5,13 +5,11 @@ import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
 import torchvision.utils as vutils
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 
 import config
 from dataset import WikiArtDataset
 from models import Generator, Discriminator, weights_init
+from plot_losses import plot_losses
 
 
 def save_checkpoint(path, netG, netD, optG, optD, epoch):
@@ -25,25 +23,6 @@ def save_checkpoint(path, netG, netD, optG, optD, epoch):
         "ngf": config.NGF,
         "nc": config.NC,
     }, path)
-
-
-def plot_losses(log_path, path):
-    loss_g = []
-    loss_d = []
-    f = open(log_path, newline="")
-    for row in csv.DictReader(f):
-        loss_d.append(float(row["loss_d"]))
-        loss_g.append(float(row["loss_g"]))
-    f.close()
-    plt.figure(figsize=(8, 4))
-    plt.plot(loss_g, label="Generator")
-    plt.plot(loss_d, label="Discriminator")
-    plt.xlabel("Iteration")
-    plt.ylabel("Loss")
-    plt.legend()
-    plt.tight_layout()
-    plt.savefig(path)
-    plt.close()
 
 
 def main():
