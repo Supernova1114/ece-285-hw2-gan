@@ -1,0 +1,139 @@
+\documentclass{article}
+
+% Two-page homework report. Preprint mode: no line numbers. The footer text is replaced below.
+\usepackage[preprint]{neurips_2025}
+\makeatletter
+\renewcommand{\@noticestring}{ECE 285: Deep Generative Models. Homework 2 report.}
+\makeatother
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsfonts}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{nicefrac}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage[capitalize,noabbrev]{cleveref}
+
+% Placeholder for results that are not in yet.
+\newcommand{\TBD}{\textcolor{red}{TBD}}
+
+% Results. Replace \TBD with the numbers from outputs/eval.txt and the training log.
+\newcommand{\numTrain}{\TBD}      % images after preprocessing (train.py prints "dataset size")
+\newcommand{\numEpochs}{100}
+\newcommand{\numEval}{5{,}000}
+\newcommand{\ganFID}{\TBD}
+\newcommand{\ganIS}{\TBD}
+\newcommand{\realFID}{\TBD}
+\newcommand{\realIS}{\TBD}
+\newcommand{\untrainedFID}{\TBD}
+\newcommand{\untrainedIS}{\TBD}
+\newcommand{\trainTime}{\TBD}
+
+% Include a figure if the file exists, otherwise draw a placeholder box of the same shape.
+% #1 file, #2 width, #3 height as a fraction of the width.
+\newcommand{\figureorbox}[3]{%
+  \IfFileExists{#1}%
+    {\includegraphics[width=#2]{#1}}%
+    {\setlength{\fboxsep}{0pt}\fbox{\parbox[c][#3#2][c]{\dimexpr#2-0.8pt\relax}{\centering\scriptsize\textcolor{red}{missing \texttt{\detokenize{#1}}}}}}%
+}
+
+\title{Generating Paintings with a Deep Convolutional GAN}
+
+\author{%
+  Cameron Rosenthal \\
+  ECE, UC San Diego \\
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+In this project I trained a deep convolutional generative adversarial network (DCGAN) in PyTorch to generate paintings. The model was trained on the WikiArt dataset from Kaggle, which has \numTrain{} paintings from 27 art styles. The generator turns a vector of random noise into a $64\times64$ color image, and the discriminator learns to tell real paintings apart from generated ones. This report covers the hyperparameters, the training loss curves, the Fréchet Inception Distance (FID) and Inception Score (IS) of the generated images, and examples of the generated paintings. \TBD{} (one-sentence summary of how the samples look). The code is at \url{https://github.com/Supernova1114/ece-285-hw2-gan}.
+\end{abstract}
+
+\section{Introduction}
+
+A GAN is made of two neural networks that compete with each other. The generator takes random noise and produces an image. The discriminator looks at an image and guesses whether it is a real painting or one made by the generator. During training the discriminator gets better at spotting fakes, and the generator gets better at fooling it. Once training is done, the discriminator is thrown away and new paintings are made by feeding fresh random noise into the generator.
+
+\section{Method}
+
+\begin{table}[b]
+\centering
+\small
+\begin{minipage}[t]{0.56\linewidth}
+\centering
+\caption{Hyperparameter settings.}
+\label{tab:hyper}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Setting & Value \\
+\midrule
+Image size & $64\times64$, RGB \\
+Training images & \numTrain{} (all 27 styles) \\
+Noise vector size & 100 \\
+Base channels (gen. / disc.) & 64 / 64 \\
+Parameters (gen. / disc.) & 3.58M / 2.77M \\
+Optimizer & Adam ($\beta_1=0.5$, $\beta_2=0.999$) \\
+Learning rate (both) & 0.0002, constant \\
+Batch size / epochs & 128 / \numEpochs \\
+Augmentation & random horizontal flip \\
+\bottomrule
+\end{tabular}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.42\linewidth}
+\centering
+\caption{FID and IS from pytorch-ignite. FID is measured against training images.}
+\label{tab:scores}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Images & FID $\downarrow$ & IS $\uparrow$ \\
+\midrule
+Real paintings$^*$ & \realFID & \realIS \\
+DCGAN samples & \ganFID & \ganIS \\
+Untrained DCGAN & \untrainedFID & \untrainedIS \\
+\bottomrule
+\end{tabular}
+
+\vspace{2pt}
+\parbox{\linewidth}{\scriptsize $^*$FID: \numEval{} real paintings against a different set of \numEval{} real paintings.}
+\end{minipage}
+\end{table}
+
+\paragraph{Data.} I used the WikiArt dataset (\texttt{steubk/wikiart}) from Kaggle, which has about 80{,}000 paintings from 27 styles such as Impressionism, Baroque and Ukiyo-e. I trained on all of the styles together and did not use the style labels. Each painting was resized and cropped to a $64\times64$ color image, and pixel values were scaled to the range $-1$ to $1$. During training, each image had a 50\% chance of being flipped left to right, which gives the model a bit more variety to learn from.
+
+\paragraph{Architecture.} Both networks follow the DCGAN design from Radford et al.\ (2016). The generator starts from 100 random numbers and uses five transposed convolution layers to upsample them step by step into a $64\times64$ image ($4\to8\to16\to32\to64$ pixels). The hidden layers use batch normalization and ReLU, and the last layer uses tanh so the output pixels fall between $-1$ and $1$, the same range as the real images. The discriminator is roughly the generator in reverse: five convolution layers shrink the image down to a single number that scores how real it looks. It uses LeakyReLU activations and batch normalization. All weights were initialized from a normal distribution with standard deviation 0.02, as recommended in the DCGAN paper.
+
+\begin{figure}[t]
+\centering
+\begin{minipage}[b]{0.5\linewidth}\centering\figureorbox{figures/loss_curve.png}{\linewidth}{0.5}\\{\small(a) Training losses}\end{minipage}\hfill
+\begin{minipage}[b]{0.27\linewidth}\centering\figureorbox{figures/generated_grid.png}{\linewidth}{1.0}\\{\small(b) Generated samples}\end{minipage}
+
+\vspace{4pt}
+\begin{minipage}[b]{0.7\linewidth}\centering\figureorbox{figures/comparison_grid.png}{\linewidth}{0.25}\\{\small(c) Real (top) and generated (bottom)}\end{minipage}
+\caption{(a) Generator and discriminator loss at each training step. (b) 64 paintings from the final generator, each made from different random noise. (c) Eight real training paintings above eight generated paintings.}
+\label{fig:results}
+\end{figure}
+
+\paragraph{Loss.} Both networks use binary cross-entropy loss. The discriminator is trained to label real paintings as 1 and generated paintings as 0. The generator is trained to make the discriminator label its images as 1, so its loss is low when it fools the discriminator. Each training step first updates the discriminator on a batch of real and generated images, then updates the generator.
+
+\paragraph{Training and evaluation.} \Cref{tab:hyper} lists the hyperparameters, which are the standard DCGAN settings. Training ran on one NVIDIA RTX A4500 GPU and took \trainTime. To measure image quality, I used the FID and IS metrics from pytorch-ignite. Both pass images through a pretrained Inception network. FID compares the features of generated images to those of real images, so lower is better. IS checks whether each image looks like a clear object and whether the images are varied, so higher is better. I compared \numEval{} generated images with \numEval{} real paintings. To give the numbers some context, I also scored real paintings against other real paintings (about the best possible) and an untrained generator (about the worst). Ignite's FID values are on a much smaller scale than the FIDs reported in papers, so they should only be compared with each other.
+
+
+\section{Results}
+
+\paragraph{Training curves.} \Cref{fig:results}(a) shows the generator and discriminator losses. \TBD{} (describe: whether the losses stay balanced or one network wins, how noisy they are, any collapse or divergence).
+
+\paragraph{FID and IS.} In \cref{tab:scores}, lower FID and higher IS are better. \TBD{} (compare the DCGAN to the real-image and untrained rows, e.g.\ what fraction of the gap it closes).
+
+\paragraph{Generated images.} \TBD{} (describe \cref{fig:results}(b, c): color palettes, composition such as portraits or landscapes, variety across samples, and failures such as artifacts or blurry detail).
+
+
+
+\end{document}
