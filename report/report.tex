@@ -123,6 +123,7 @@ Untrained DCGAN & \untrainedFID & \untrainedIS \\
 
 \paragraph{Loss.} Both networks use binary cross-entropy loss. The discriminator is trained to label real paintings as 1 and generated paintings as 0. The generator is trained to make the discriminator label its images as 1, so its loss is low when it fools the discriminator. Each training step first updates the discriminator on a batch of real and generated images, then updates the generator.
 
+\newpage
 \paragraph{Training and evaluation.} \Cref{tab:hyper} lists the hyperparameters, which are the standard DCGAN settings. Training ran on one NVIDIA RTX A4500 GPU and took \trainTime. To measure image quality, I used the FID and IS metrics from pytorch-ignite. Both pass images through a pretrained Inception network. FID compares the features of generated images to those of real images, so lower is better. IS checks whether each image looks like a clear object and whether the images are varied, so higher is better. I compared \numEval{} generated images with \numEval{} real paintings. To give the numbers some context, I also scored real paintings against other real paintings (about the best possible) and an untrained generator (about the worst). Ignite's FID values are on a much smaller scale than the FIDs reported in papers, so they should only be compared with each other.
 
 
