@@ -1,4 +1,5 @@
-DATA_DIR = "data/wikiart"
+RAW_DIR = "data/wikiart"
+DATA_DIR = "data/wikiart_64"
 OUT_DIR = "outputs"
 
 IMAGE_SIZE = 64

@@ -1,5 +1,6 @@
 import os
 import torch
+import numpy as np
 from PIL import Image
 from torch.utils.data import Dataset
 import torchvision.transforms as T
@@ -20,35 +21,21 @@ def find_images(root):
 
 class WikiArtDataset(Dataset):
     def __init__(self, root, image_size):
-        cache_path = os.path.join(root, "cache_" + str(image_size) + ".pt")
         paths = find_images(root)
-
-        if os.path.exists(cache_path):
-            cache = torch.load(cache_path)
-            if cache["count"] == len(paths):
-                self.images = cache["images"]
-            else:
-                self.images = self.build(paths, image_size, cache_path)
-        else:
-            self.images = self.build(paths, image_size, cache_path)
-
-        self.flip = T.RandomHorizontalFlip()
-
-    def build(self, paths, image_size, cache_path):
-        print("preprocessing", len(paths), "images")
-        resize = T.Compose([T.Resize(image_size), T.CenterCrop(image_size), T.PILToTensor()])
+        print("loading", len(paths), "resized images from", root)
         images = torch.zeros(len(paths), 3, image_size, image_size, dtype=torch.uint8)
         n = 0
         for i in range(len(paths)):
             try:
-                img = Image.open(paths[i]).convert("RGB")
-                images[n] = resize(img)
+                img = np.array(Image.open(paths[i]).convert("RGB"))
+                if img.shape[0] != image_size or img.shape[1] != image_size:
+                    continue
+                images[n] = torch.from_numpy(img).permute(2, 0, 1)
                 n += 1
             except Exception as e:
                 print("skipping", paths[i], e)
-        images = images[:n]
-        torch.save({"count": len(paths), "images": images}, cache_path)
-        return images
+        self.images = images[:n]
+        self.flip = T.RandomHorizontalFlip()
 
     def __len__(self):
         return len(self.images)
